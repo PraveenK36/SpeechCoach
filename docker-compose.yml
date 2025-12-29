@@ -1,0 +1,38 @@
+services:
+  whisper-service:
+    build: ./whisper-service
+    container_name: whisper-service
+    ports:
+      - "5001:5000"
+    environment:
+      - MODEL_SIZE=base
+    volumes:
+      - whisper-models:/root/.cache/huggingface
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+
+  java-app:
+    build: .
+    container_name: java-speech-app
+    ports:
+      - "8080:8080"
+    environment:
+      - WHISPER_SERVICE_URL=http://whisper-service:5000
+      - SPRING_PROFILES_ACTIVE=docker
+    depends_on:
+      whisper-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  whisper-models:
+    driver: local
+
+networks:
+  default:
+    name: speech-recognition-network
